@@ -12,6 +12,7 @@ public sealed class Options
     public int Monitor = 0;
     public RectI? Region;                   // --region x,y,w,h in virtual-screen pixels
     public bool FollowPhotoshop;
+    public int NudgeMs = 40;               // re-send the last frame after this many ms of no change, to flush a holding encoder
     public bool Diag;                      // --diag: time the GPU colour-convert step separately
     public int Profile = 66;               // H.264 profile: 66 baseline (lowest latency), 77 main, 100 high
     public double PressureGamma = 1.0;     // <1 = softer (more pressure for light touch)
@@ -34,6 +35,7 @@ public sealed class Options
                 case "--monitor": o.Monitor = int.Parse(Next()); break;
                 case "--region": { var p = Next().Split(',').Select(int.Parse).ToArray(); o.Region = new RectI(p[0], p[1], p[2], p[3]); break; }
                 case "--profile": o.Profile = Next() switch { "baseline" => 66, "main" => 77, "high" => 100, var x => throw new ArgumentException("--profile baseline|main|high") }; break;
+                case "--nudge-ms": o.NudgeMs = Math.Clamp(int.Parse(Next()), 1, 500); break;
                 case "--diag": o.Diag = true; break;
                 case "--follow-photoshop": o.FollowPhotoshop = true; break;
                 case "--pressure-gamma": o.PressureGamma = double.Parse(Next(), CultureInfo.InvariantCulture); break;
@@ -60,6 +62,7 @@ public sealed class Options
           --follow-photoshop      stream only the Photoshop window (tracks it as you move/resize it)
           --region X,Y,W,H        stream a fixed desktop rectangle (virtual-screen pixels)
           --profile P             baseline | main | high                  [baseline]
+          --nudge-ms N            flush the encoder N ms after the last change [40]; try 4
           --diag                  extra timing in the stats line (slightly slower)
           --pressure-gamma G      <1 = lighter touch gives more pressure  [1.0]
           --no-tilt               do not send pen tilt

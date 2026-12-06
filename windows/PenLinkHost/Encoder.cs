@@ -46,6 +46,8 @@ public sealed class H264Encoder : IDisposable
     byte[] _seqHeader = Array.Empty<byte>();
     bool _providesSamples;
     public string Name { get; private set; } = "?";
+    public volatile float ProcInMs, OutLagMs;    // diagnostics (EMA)
+    long _lastInputDone;
 
     readonly CancellationTokenSource _cts = new();
     readonly SemaphoreSlim _needInput = new(0), _frameReady = new(0);
@@ -180,7 +182,10 @@ public sealed class H264Encoder : IDisposable
                 sample.SampleTime = p.Value.pts * 10;
                 sample.SampleDuration = 10_000_000L / _fps;
                 lock (_submitTimes) _submitTimes.Enqueue(Stopwatch.GetTimestamp());
+                long tp = Stopwatch.GetTimestamp();
                 _mft!.ProcessInput(0, sample, 0);
+                _lastInputDone = Stopwatch.GetTimestamp();
+                ProcInMs = ProcInMs * 0.9f + (_lastInputDone - tp) * 100f / Stopwatch.Frequency;
                 sample.Dispose(); buf.Dispose();
             }
         }
@@ -229,6 +234,7 @@ public sealed class H264Encoder : IDisposable
         odb.Events?.Dispose();
         if (sample == null) return;
 
+        OutLagMs = OutLagMs * 0.9f + (Stopwatch.GetTimestamp() - _lastInputDone) * 100f / Stopwatch.Frequency;
         double ms = 0;
         lock (_submitTimes) if (_submitTimes.Count > 0) ms = (Stopwatch.GetTimestamp() - _submitTimes.Dequeue()) * 1000.0 / Stopwatch.Frequency;
 

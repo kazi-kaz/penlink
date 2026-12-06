@@ -182,13 +182,13 @@ public sealed class CapturePipeline : IDisposable
         while (!ct.IsCancellationRequested)
         {
             IDXGIResource? resource = null;
-            var r = _dup!.AcquireNextFrame(8, out var info, out resource);
+            var r = _dup!.AcquireNextFrame((uint)Math.Max(1, Math.Min(8, _opt.NudgeMs)), out var info, out resource);
             if (r.Failure)
             {
                 if (r.Code == Vortice.DXGI.ResultCode.WaitTimeout.Code)
                 {
                     // Static screen: re-submit the last image once, so an encoder holding a frame back flushes it.
-                    if (!nudged && lastIdx >= 0 && Stopwatch.GetTimestamp() - lastSubmit > Stopwatch.Frequency / 25)
+                    if (!nudged && lastIdx >= 0 && Stopwatch.GetTimestamp() - lastSubmit > Stopwatch.Frequency * _opt.NudgeMs / 1000)
                     { onFrame(_pool[lastIdx], clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency); nudged = true; }
                     continue;
                 }
