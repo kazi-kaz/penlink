@@ -34,13 +34,14 @@ public sealed class Session
         var queue = new Queue<EncodedFrame>();
         var qlock = new object();
         var qsignal = new SemaphoreSlim(0);
-        bool needKey = false; long dropped = 0, sentFrames = 0, sentBytes = 0; double encMsSum = 0; long encMsN = 0;
+        bool needKey = false; long dropped = 0, sentFrames = 0, sentBytes = 0, captured = 0, encoded = 0, sendMsTicks = 0; double encMsSum = 0; long encMsN = 0;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var token = linked.Token;
 
         H264Encoder? enc = null;
         enc = new H264Encoder(capture.Device, encW, encH, fps, opt.BitrateMbps * 1_000_000, capture.VendorId, f =>
         {
+            encoded++;
             lock (qlock)
             {
                 if (needKey) { if (!f.Key) { dropped++; return; } needKey = false; }
@@ -66,7 +67,7 @@ public sealed class Session
 
             var captureThread = new Thread(() =>
             {
-                try { capture.Run((tex, pts) => enc.Submit(tex, pts), token); }
+                try { capture.Run((tex, pts) => { captured++; enc.Submit(tex, pts); }, token); }
                 catch (Exception ex) { if (!token.IsCancellationRequested) Console.WriteLine("capture stopped: " + ex.Message); linked.Cancel(); }
             }) { IsBackground = true, Name = "capture", Priority = ThreadPriority.AboveNormal };
             captureThread.Start();
@@ -80,7 +81,9 @@ public sealed class Session
                         qsignal.Wait(token);
                         EncodedFrame f;
                         lock (qlock) { if (queue.Count == 0) continue; f = queue.Dequeue(); }
+                        long t0 = Stopwatch.GetTimestamp();
                         wire.SendFramed(f.Framed);
+                        sendMsTicks += Stopwatch.GetTimestamp() - t0;
                         sentFrames++; sentBytes += f.Bytes;
                     }
                 }
@@ -91,15 +94,17 @@ public sealed class Session
 
             var statsThread = new Thread(() =>
             {
-                long lf = 0, lb = 0, ld = 0; var sw = Stopwatch.StartNew();
+                long lf = 0, lb = 0, ld = 0, lc = 0, le = 0, ls = 0; var sw = Stopwatch.StartNew();
                 while (!token.IsCancellationRequested)
                 {
                     Thread.Sleep(2000);
                     double s = sw.Elapsed.TotalSeconds; sw.Restart();
                     double ms; lock (qlock) { ms = encMsN > 0 ? encMsSum / encMsN : 0; encMsSum = 0; encMsN = 0; }
                     long f = sentFrames, b = sentBytes, d = dropped;
-                    Console.WriteLine($"  {(f - lf) / s,5:F1} fps  {(b - lb) * 8 / s / 1e6,5:F1} Mbit/s  encode {ms,4:F1} ms  dropped {d - ld}");
-                    lf = f; lb = b; ld = d;
+                    long c = captured, e = encoded, st = sendMsTicks;
+                    double sendMs = f > lf ? (st - ls) * 1000.0 / Stopwatch.Frequency / (f - lf) : 0;
+                    Console.WriteLine($"  capture {(c - lc) / s,5:F1} | encoded {(e - le) / s,5:F1} | sent {(f - lf) / s,5:F1} fps  {(b - lb) * 8 / s / 1e6,5:F1} Mbit/s  encode {ms,4:F1} ms  send {sendMs,4:F1} ms/frame  dropped {d - ld}");
+                    lf = f; lb = b; ld = d; lc = c; le = e; ls = st;
                 }
             }) { IsBackground = true };
             statsThread.Start();
