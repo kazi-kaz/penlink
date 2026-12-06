@@ -33,7 +33,7 @@ Shortcuts use US-layout bracket keys.
 
 ### 1. Windows
 1. Install **Apple Devices** (Microsoft Store) or iTunes — it provides the USB service. Plug the iPad in, unlock, tap *Trust*.
-2. Run `dist\PenLinkHost.exe` (self-contained, nothing else to install). Needs Windows 10 1809+ and a GPU with a hardware H.264 encoder (any NVIDIA/AMD/Intel from the last decade).
+2. Download `PenLinkHost.exe` (Actions ▸ *Build Windows host* artifact, or the Release page for tagged versions) and run it (self-contained, nothing else to install). Needs Windows 10 1809+ and a GPU with a hardware H.264 encoder (any NVIDIA/AMD/Intel from the last decade).
 3. If Photoshop runs **as administrator**, run PenLinkHost as administrator too (Windows blocks input injection into elevated apps).
 
 ### 2. iPad (sideload)
