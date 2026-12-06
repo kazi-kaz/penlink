@@ -3,7 +3,7 @@ name: Build Windows host
 on:
   workflow_dispatch:
   push:
-    paths: ["windows/**", ".github/workflows/build-host.yml"]
+    branches: ["main"]
     tags: ["v*"]
 
 permissions:
