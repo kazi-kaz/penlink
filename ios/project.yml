@@ -1,0 +1,35 @@
+name: PenLink
+options:
+  bundleIdPrefix: dev.penlink
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  PenLink:
+    type: application
+    platform: iOS
+    sources: [PenLink]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.penlink.app
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "2"
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: PenLink/Info.plist
+      properties:
+        CFBundleDisplayName: PenLink
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: PenLink receives the PC's screen over the USB cable.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default
+                UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).SceneDelegate
