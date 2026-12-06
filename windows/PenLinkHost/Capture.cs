@@ -58,6 +58,7 @@ public sealed class CapturePipeline : IDisposable
     int _poolIdx;
 
     public int VendorId { get; }
+    public string AdapterName { get; }
 
     public CapturePipeline(Options opt, int encW, int encH)
     {
@@ -79,6 +80,7 @@ public sealed class CapturePipeline : IDisposable
         _adapter = adapter;
         _output = output.QueryInterface<IDXGIOutput1>();
         VendorId = (int)adapter.Description1.VendorId;
+        AdapterName = adapter.Description1.Description;
         var dc = output.Description.DesktopCoordinates;
         _monitor = new RectI(dc.Left, dc.Top, dc.Right - dc.Left, dc.Bottom - dc.Top);
 

@@ -12,6 +12,7 @@ public sealed class Options
     public int Monitor = 0;
     public RectI? Region;                   // --region x,y,w,h in virtual-screen pixels
     public bool FollowPhotoshop;
+    public int Profile = 66;               // H.264 profile: 66 baseline (lowest latency), 77 main, 100 high
     public double PressureGamma = 1.0;     // <1 = softer (more pressure for light touch)
     public bool Tilt = true, FlipTiltX, FlipTiltY;
 
@@ -31,6 +32,7 @@ public sealed class Options
                 case "--max-size": { var p = Next().Split('x'); o.MaxW = int.Parse(p[0]); o.MaxH = int.Parse(p[1]); break; }
                 case "--monitor": o.Monitor = int.Parse(Next()); break;
                 case "--region": { var p = Next().Split(',').Select(int.Parse).ToArray(); o.Region = new RectI(p[0], p[1], p[2], p[3]); break; }
+                case "--profile": o.Profile = Next() switch { "baseline" => 66, "main" => 77, "high" => 100, var x => throw new ArgumentException("--profile baseline|main|high") }; break;
                 case "--follow-photoshop": o.FollowPhotoshop = true; break;
                 case "--pressure-gamma": o.PressureGamma = double.Parse(Next(), CultureInfo.InvariantCulture); break;
                 case "--no-tilt": o.Tilt = false; break;
@@ -55,6 +57,7 @@ public sealed class Options
           --monitor N             which monitor to capture                [0]
           --follow-photoshop      stream only the Photoshop window (tracks it as you move/resize it)
           --region X,Y,W,H        stream a fixed desktop rectangle (virtual-screen pixels)
+          --profile P             baseline | main | high                  [baseline]
           --pressure-gamma G      <1 = lighter touch gives more pressure  [1.0]
           --no-tilt               do not send pen tilt
           --flip-tilt-x/-y        invert tilt axis if brush tilt feels backwards

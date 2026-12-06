@@ -31,11 +31,12 @@ public sealed class H264Encoder : IDisposable
     static readonly Guid BPictureCount = new("8d390aac-dc5c-4200-b57f-814d04babab2");
     static readonly Guid ForceKeyFrame = new("398c1b98-8353-475a-9ef2-8f265d260345");
     static readonly Guid ScenarioInfo = new("b28a6e64-3ff9-446a-8a4b-0d7a53413236");
+    static readonly Guid QualityVsSpeed = new("98332df8-03cd-476b-89fa-3f9e442dec9f");
     static readonly Guid CleanPoint = new("9cdf01d8-a0f0-43ba-b077-eaa06cbd728a");
     const int MF_E_TRANSFORM_STREAM_CHANGE = unchecked((int)0xC00D6D61);
     const int MF_E_TRANSFORM_NEED_MORE_INPUT = unchecked((int)0xC00D6D72);
 
-    readonly int _w, _h, _fps;
+    readonly int _w, _h, _fps, _profile;
     readonly ID3D11Device _device;
     readonly Action<EncodedFrame> _onFrame;
     IMFDXGIDeviceManager? _mgr;
@@ -53,9 +54,9 @@ public sealed class H264Encoder : IDisposable
     readonly Queue<long> _submitTimes = new();
     Thread? _eventThread, _feedThread;
 
-    public H264Encoder(ID3D11Device device, int w, int h, int fps, int bitrateBps, int vendorId, Action<EncodedFrame> onFrame)
+    public H264Encoder(ID3D11Device device, int w, int h, int fps, int bitrateBps, int vendorId, int profile, Action<EncodedFrame> onFrame)
     {
-        _device = device; _w = w; _h = h; _fps = fps; _onFrame = onFrame;
+        _profile = profile; _device = device; _w = w; _h = h; _fps = fps; _onFrame = onFrame;
         MediaFactory.MFStartup(false).CheckError();
         _mgr = MediaFactory.MFCreateDXGIDeviceManager();
         _mgr.ResetDevice(device);
@@ -76,7 +77,7 @@ public sealed class H264Encoder : IDisposable
             try
             {
                 var name = "hardware encoder";
-                try { name = act.FriendlyName; } catch { }
+                try { var n = act.GetAllocatedString(TransformAttributeKeys.MftFriendlyNameAttribute); if (!string.IsNullOrEmpty(n)) name = n; } catch { }
                 var mft = act.ActivateObject<IMFTransform>();
                 Configure(mft, bitrateBps);
                 _mft = mft; Name = name;
@@ -112,12 +113,12 @@ public sealed class H264Encoder : IDisposable
 
         _codec = Marshal.GetObjectForIUnknown(mft.NativePointer) as ICodecAPI;
         SetCodec(ScenarioInfo, 1u);                 // eAVScenarioInfo_DisplayRemoting
-        SetCodec(RealTime, true);
-        SetCodec(LowLatency, true);
+        SetCodec(LowLatency, 1u);
+        SetCodec(QualityVsSpeed, 25u);
         SetCodec(RateControlMode, 0u);              // CBR
         SetCodec(MeanBitRate, (uint)bitrate);
         SetCodec(GopSize, 3600u);
-        SetCodec(BPictureCount, 0u);
+        if (_profile != 66) SetCodec(BPictureCount, 0u);   // Baseline cannot contain B-frames anyway
 
         // Output (H.264) first, then input (NV12) — required order for encoders.
         var o = MediaFactory.MFCreateMediaType();
@@ -125,7 +126,7 @@ public sealed class H264Encoder : IDisposable
         o.Set(MediaTypeAttributeKeys.Subtype, VideoFormatGuids.H264);
         o.Set(MediaTypeAttributeKeys.AvgBitrate, (uint)bitrate);
         o.Set(MediaTypeAttributeKeys.InterlaceMode, 2u);                 // progressive
-        o.Set(MediaTypeAttributeKeys.Mpeg2Profile, 100u);                // High
+        o.Set(MediaTypeAttributeKeys.Mpeg2Profile, (uint)_profile);      // 66 Baseline (no B-frames, no reorder delay), 77 Main, 100 High
         MediaFactory.MFSetAttributeSize(o, MediaTypeAttributeKeys.FrameSize, (uint)_w, (uint)_h);
         MediaFactory.MFSetAttributeRatio(o, MediaTypeAttributeKeys.FrameRate, (uint)_fps, 1);
         MediaFactory.MFSetAttributeRatio(o, MediaTypeAttributeKeys.PixelAspectRatio, 1, 1);

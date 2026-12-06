@@ -28,7 +28,7 @@ public sealed class Session
         Console.WriteLine($"iPad view {viewW}x{viewH} @{devFps}Hz hover={hover} -> encoding {encW}x{encH} @{fps}fps, {opt.BitrateMbps} Mbit/s");
 
         using var capture = new CapturePipeline(opt, encW, encH);
-        Console.WriteLine($"Capturing monitor {opt.Monitor}: source {capture.Mapping.Src}");
+        Console.WriteLine($"Capturing monitor {opt.Monitor} on GPU \"{capture.AdapterName}\": source {capture.Mapping.Src}");
 
         // 3. Send queue with a "latest frame wins" policy so a slow link never builds up latency.
         var queue = new Queue<EncodedFrame>();
@@ -39,7 +39,7 @@ public sealed class Session
         var token = linked.Token;
 
         H264Encoder? enc = null;
-        enc = new H264Encoder(capture.Device, encW, encH, fps, opt.BitrateMbps * 1_000_000, capture.VendorId, f =>
+        enc = new H264Encoder(capture.Device, encW, encH, fps, opt.BitrateMbps * 1_000_000, capture.VendorId, opt.Profile, f =>
         {
             encoded++;
             lock (qlock)
