@@ -103,7 +103,7 @@ public sealed class Session
                     long f = sentFrames, b = sentBytes, d = dropped;
                     long c = captured, e = encoded, st = sendMsTicks;
                     double sendMs = f > lf ? (st - ls) * 1000.0 / Stopwatch.Frequency / (f - lf) : 0;
-                    Console.WriteLine($"  capture {(c - lc) / s,5:F1} | encoded {(e - le) / s,5:F1} | sent {(f - lf) / s,5:F1} fps  {(b - lb) * 8 / s / 1e6,5:F1} Mbit/s  encode {ms,4:F1} ms  send {sendMs,4:F1} ms/frame  dropped {d - ld}");
+                    Console.WriteLine($"  capture {(c - lc) / s,5:F1} | encoded {(e - le) / s,5:F1} | sent {(f - lf) / s,5:F1} fps  {(b - lb) * 8 / s / 1e6,5:F1} Mbit/s  encode {ms,4:F1} ms  send {sendMs,4:F1} ms/frame  dropped {d - ld}" + (opt.Diag ? $"  | GPU blit {capture.BlitMsAvg,4:F1} ms" : ""));
                     lf = f; lb = b; ld = d; lc = c; le = e; ls = st;
                 }
             }) { IsBackground = true };

@@ -59,6 +59,8 @@ public sealed class CapturePipeline : IDisposable
 
     public int VendorId { get; }
     public string AdapterName { get; }
+    public volatile float BlitMsAvg;         // only filled with --diag
+    ID3D11Query? _diagQuery;
 
     public CapturePipeline(Options opt, int encW, int encH)
     {
@@ -130,7 +132,7 @@ public sealed class CapturePipeline : IDisposable
             InputFrameFormat = VideoFrameFormat.Progressive,
             InputWidth = (uint)inW, InputHeight = (uint)inH,
             OutputWidth = (uint)_encW, OutputHeight = (uint)_encH,
-            Usage = VideoUsage.PlaybackNormal,
+            Usage = VideoUsage.OptimalSpeed,
         };
         _venum = _vdev.CreateVideoProcessorEnumerator(cd);
         _vproc = _vdev.CreateVideoProcessor(_venum, 0);
@@ -237,7 +239,17 @@ public sealed class CapturePipeline : IDisposable
         ivd.Texture2D.MipSlice = 0; ivd.Texture2D.ArraySlice = 0;
         using var iv = _vdev.CreateVideoProcessorInputView(desktop, _venum!, ivd);
         var stream = new VideoProcessorStream { Enable = true, InputSurface = iv };
+        long t0 = _opt.Diag ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         _vctx.VideoProcessorBlt(_vproc!, _poolViews[idx], 0, 1, new[] { stream });
+        if (_opt.Diag)
+        {
+            _diagQuery ??= Device.CreateQuery(QueryType.Event);
+            Ctx.End(_diagQuery);
+            Ctx.Flush();
+            while (!Ctx.GetData(_diagQuery, out int _done) || _done == 0) Thread.SpinWait(50);
+            float ms = (System.Diagnostics.Stopwatch.GetTimestamp() - t0) * 1000f / System.Diagnostics.Stopwatch.Frequency;
+            BlitMsAvg = BlitMsAvg * 0.9f + ms * 0.1f;
+        }
     }
 
     public void Dispose()
