@@ -22,6 +22,7 @@ public sealed class PenInjector : IDisposable
     public void Handle(byte phase, float nx, float ny, float pressure, float altitude, float azimuth, bool hoverCapable)
     {
         var (x, y) = _map().ToScreen(nx, ny);
+        if (_o.Overlay) Overlay.Instance?.Place(x, y, phase switch { 0 => 1, 1 or 2 => 2, 3 => (hoverCapable ? 1 : 0), _ => 0 });
         uint p = (uint)Math.Clamp(Math.Pow(Math.Clamp(pressure, 0, 1), _o.PressureGamma) * 1024, 0, 1024);
 
         double tiltFromVertical = Math.Clamp(Math.PI / 2 - altitude, 0, Math.PI / 2 - 0.01);

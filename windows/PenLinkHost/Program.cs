@@ -16,6 +16,8 @@ static class Program
         Win32.timeBeginPeriod(1);
         try { Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.High; } catch { }
 
+        if (opt.Overlay) { try { Overlay.Start(); } catch (Exception ex) { Console.WriteLine("overlay disabled: " + ex.Message); } }
+
         using var cts = new CancellationTokenSource();
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 

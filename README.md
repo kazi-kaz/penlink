@@ -29,6 +29,13 @@
 `--follow-photoshop` streams only the Photoshop window and tracks it as you move/resize it, so the picture fills the iPad.
 Shortcuts use US-layout bracket keys.
 
+## Using the iPad without looking at it (iPads without Pencil hover)
+
+iPads before the M2 generation (e.g. Air 5) cannot sense the Pencil above the glass. PenLink works around it with **light-touch aiming**:
+resting the tip *lightly* only moves the cursor (a ring follows the tip on the iPad and on the PC monitor, hidden from the stream);
+pressing past a threshold starts ink. Tap the **Aim** toolbar button to cycle Off / Light / Med / Firm until it suits your touch.
+`--no-overlay` disables the ring on the PC.
+
 ## Install
 
 ### 1. Windows

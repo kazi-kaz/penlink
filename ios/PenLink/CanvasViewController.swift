@@ -85,6 +85,16 @@ final class CanvasViewController: UIViewController, UIPencilInteractionDelegate 
         hud.textColor = UIColor(white: 1, alpha: 0.55)
         hud.isHidden = true
 
+        let levels = ["Aim\nOff", "Aim\nLight", "Aim\nMed", "Aim\nFirm"]
+        var level = UserDefaults.standard.object(forKey: "aimLevel") as? Int ?? 2
+        surface.aimLevel = level
+        toolbar.setAimTitle(levels[level])
+        toolbar.onAimCycle = { [weak self] in
+            level = (level + 1) % levels.count
+            UserDefaults.standard.set(level, forKey: "aimLevel")
+            self?.surface.aimLevel = level
+            return levels[level]
+        }
         toolbar.onKey = { [weak self] down, vk in self?.sendKey(down, vk) }
         toolbar.onSideFlip = { [weak self] in
             guard let self = self else { return }

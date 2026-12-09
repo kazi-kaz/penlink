@@ -2,7 +2,7 @@ import UIKit
 
 /// One toolbar key. `hold` keys are down while your finger is on them; `chord` keys fire a shortcut on tap.
 final class KeyButton: UIControl {
-    enum Kind { case hold(UInt16), chord([UInt16]) }
+    enum Kind { case hold(UInt16), chord([UInt16]), action(() -> Void) }
     var kind: Kind
     var onKey: ((Bool, UInt16) -> Void)?
     private let label = UILabel()
@@ -37,11 +37,14 @@ final class KeyButton: UIControl {
         case .chord(let keys):
             keys.forEach { onKey?(true, $0) }
             keys.reversed().forEach { onKey?(false, $0) }
+        case .action(let f): f()
         }
         return true
     }
     override func endTracking(_ touch: UITouch?, with event: UIEvent?) { release() }
     override func cancelTracking(with event: UIEvent?) { release() }
+    func setTitle(_ t: String) { label.text = t }
+
     private func release() {
         backgroundColor = UIColor(white: 0.18, alpha: 0.92)
         if case .hold(let k) = kind { onKey?(false, k) }
@@ -52,6 +55,10 @@ final class KeyButton: UIControl {
 final class ToolbarView: UIView {
     var onKey: ((Bool, UInt16) -> Void)?
     var onSideFlip: (() -> Void)?
+    /// Cycles the pencil aiming sensitivity and returns the new button label.
+    var onAimCycle: (() -> String)?
+    private var aimButton: KeyButton?
+    func setAimTitle(_ t: String) { aimButton?.setTitle(t) }
     private let scroll = UIScrollView()
     private let stack = UIStackView()
 
@@ -79,6 +86,9 @@ final class ToolbarView: UIView {
         ])
 
         let L = VK.letter, ctrl = VK.ctrl, shift = VK.shift, alt = VK.alt
+        let aim = KeyButton("Aim", .action({}))
+        aim.kind = .action { [weak self, weak aim] in if let t = self?.onAimCycle?() { aim?.setTitle(t) } }
+        stack.addArrangedSubview(aim); aimButton = aim
         // Hold keys (keep a finger on them while drawing with the pencil).
         add("Hand\n(Space)", .hold(VK.space))
         add("Alt\npicker", .hold(alt))

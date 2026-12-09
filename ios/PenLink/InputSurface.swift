@@ -13,6 +13,19 @@ final class InputSurface: UIView {
     var onPenUp: (() -> Void)?
     var gesturesEnabled = true
 
+    /// Light-touch aiming for iPads without Pencil hover (M1 Air and older): a light touch only moves the PC cursor,
+    /// pressing past a threshold starts ink. 0 = off, 1 = light, 2 = medium, 3 = firm.
+    var aimLevel = 2 { didSet { if aimLevel == 0 { inking = true } } }
+    private var inking = true
+    private func thresholds() -> (down: Float, up: Float)? {
+        switch aimLevel {
+        case 1: return (0.025, 0.012)
+        case 2: return (0.05, 0.025)
+        case 3: return (0.09, 0.045)
+        default: return nil
+        }
+    }
+
     private let ring = CAShapeLayer()
     private var penTouch: UITouch?
     private var penRecentUntil = Date.distantPast
@@ -50,11 +63,14 @@ final class InputSurface: UIView {
 
     // MARK: Pencil
 
-    private func record(_ t: UITouch, phase: UInt8, into p: inout Packet) {
+    private func rawPressure(_ t: UITouch) -> Float {
+        let maxF = t.maximumPossibleForce
+        return maxF > 0 ? Float(min(1, t.force / maxF)) : 0.5
+    }
+
+    private func record(_ t: UITouch, phase: UInt8, pressure: Float, into p: inout Packet) {
         let loc = t.preciseLocation(in: self)
         let w = max(bounds.width, 1), h = max(bounds.height, 1)
-        let maxF = t.maximumPossibleForce
-        let pressure: Float = maxF > 0 ? Float(min(1, t.force / maxF)) : 0.5
         p.u8(phase); p.u8(0); p.u16(0)
         p.f32(Float(min(max(loc.x / w, 0), 1)))
         p.f32(Float(min(max(loc.y / h, 0), 1)))
@@ -63,14 +79,56 @@ final class InputSurface: UIView {
         p.f32(Float(t.azimuthAngle(in: self)))
     }
 
+    /// phase: 1 = touch began, 2 = moved, 3 = ended. With aiming on, each sample is classified as hover (0) or ink (1/2/3).
     private func sendPen(_ t: UITouch, _ event: UIEvent?, phase: UInt8) {
         var samples = [t]
         if phase == 2, let co = event?.coalescedTouches(for: t), !co.isEmpty { samples = co }
         var p = Packet()
-        p.u8(UInt8(samples.count))
-        for s in samples { record(s, phase: phase, into: &p) }
-        onPen?(p.bytes)
+        var records = 0
+        var body = Packet()
+        for s in samples {
+            let raw = rawPressure(s)
+            guard let th = thresholds() else {
+                body_record(&body, s, phase, raw); records += 1; continue
+            }
+            if phase == 3 {   // lift-off
+                if inking { body_record(&body, s, 3, 0); records += 1 }
+                else { body_record(&body, s, 0, 0); records += 1 }
+                inking = false
+                continue
+            }
+            if !inking && raw >= th.down {
+                inking = true
+                body_record(&body, s, 1, rescale(raw, th.up)); records += 1
+            } else if inking && raw < th.up {
+                inking = false
+                body_record(&body, s, 3, 0); records += 1
+                body_record(&body, s, 0, 0); records += 1
+            } else if inking {
+                body_record(&body, s, 2, rescale(raw, th.up)); records += 1
+            } else {
+                body_record(&body, s, 0, 0); records += 1
+            }
+        }
+        p.u8(UInt8(records))
+        var out = p.bytes; out.append(body.bytes)
+        onPen?(out)
+        let active = thresholds() == nil ? true : inking
+        setRingStyle(inking: active)
         moveRing(to: t.preciseLocation(in: self))
+    }
+
+    private func rescale(_ raw: Float, _ floor: Float) -> Float { min(max((raw - floor) / (1 - floor), 0.001), 1) }
+
+    private func body_record(_ body: inout Packet, _ t: UITouch, _ phase: UInt8, _ pressure: Float) {
+        record(t, phase: phase, pressure: pressure, into: &body)
+    }
+
+    private func setRingStyle(inking: Bool) {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        ring.fillColor = inking ? UIColor.black.withAlphaComponent(0.25).cgColor : UIColor.clear.cgColor
+        ring.strokeColor = (inking ? UIColor.systemBlue : UIColor.white).withAlphaComponent(0.95).cgColor
+        CATransaction.commit()
     }
 
     private func moveRing(to pt: CGPoint) {
@@ -114,6 +172,7 @@ final class InputSurface: UIView {
             if t.type == .pencil {
                 leaveTimer?.invalidate()
                 penTouch = t
+                inking = thresholds() == nil
                 sendPen(t, event, phase: 1)
             } else if t.type == .direct, gesturesEnabled, penTouch == nil, Date() > penRecentUntil {
                 fingers.append(t)
